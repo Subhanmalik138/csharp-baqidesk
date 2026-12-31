@@ -191,6 +191,55 @@ try
             Print(json, new { customerId = id, message }, message);
             return 0;
         }
+        case "report":
+        {
+            // report [yyyy-mm]   (default: current month)
+            var ledger = JsonStore.Load(dbPath);
+            var (year, month) = (today.Year, today.Month);
+            if (rest.Count > 0)
+            {
+                var parts = rest[0].Split('-');
+                if (parts.Length != 2 || !int.TryParse(parts[0], out year) ||
+                    !int.TryParse(parts[1], out month))
+                    throw new ArgumentException("Usage: baqidesk report [yyyy-mm]");
+            }
+            var report = Reports.Monthly(ledger, year, month);
+            var monthName = new DateOnly(year, month, 1).ToString("MMMM yyyy",
+                CultureInfo.InvariantCulture);
+            var methodLines = report.CollectedByMethod.Count == 0
+                ? "  (no payments this month)"
+                : string.Join("\n", report.CollectedByMethod
+                    .OrderByDescending(kv => kv.Value)
+                    .Select(kv => $"  {kv.Key}: {Reminders.Money(kv.Value)}"));
+            var text =
+                $"{monthName}\n" +
+                $"Udhaar given: {Reminders.Money(report.CreditGiven)} ({report.CreditSales} sales)\n" +
+                $"Collected: {Reminders.Money(report.Collected)} ({report.Payments} payments)\n" +
+                methodLines + "\n" +
+                (report.NetChange > 0
+                    ? $"Total baqi grew by {Reminders.Money(report.NetChange)}"
+                    : report.NetChange < 0
+                        ? $"Total baqi shrank by {Reminders.Money(-report.NetChange)}"
+                        : "Total baqi unchanged") +
+                $"\nNew customers: {report.NewCustomers}";
+            Print(json, report, text);
+            return 0;
+        }
+        case "top":
+        {
+            // top [count]   biggest balances first (default 10)
+            var ledger = JsonStore.Load(dbPath);
+            var count = rest.Count > 0 && int.TryParse(rest[0], out var parsed) ? parsed : 10;
+            var debtors = Reports.TopDebtors(ledger, count, today);
+            var text = debtors.Count == 0
+                ? "Nobody owes anything. Hisaab clear!"
+                : string.Join("\n", debtors.Select((d, i) =>
+                    $"{i + 1,2}. #{d.Customer.Id,-4} {d.Customer.Name,-24} " +
+                    $"baqi {Reminders.Money(d.Balance),12}" +
+                    (d.DaysOverdue > 0 ? $"  ({d.DaysOverdue} days overdue)" : "")));
+            Print(json, debtors, text);
+            return 0;
+        }
         case "settings":
         {
             // settings                      show current settings
@@ -311,6 +360,8 @@ static void PrintHelp()
           statement <id>                             full khata with running balance
           overdue                                    who is past their due date
           summary                                    totals + aging buckets
+          report [yyyy-mm]                           monthly udhaar vs collected, by method
+          top [count]                                biggest balances first
           remind <id> [shop name] [--en|--ur]        WhatsApp-ready reminder text
           settings [--shop "Name"] [--due-days 15] [--lang ur|en]
           export [file.csv]                          CSV export (stdout if no file)
