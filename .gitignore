@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+TestResults/
+*.baqidesk.json
+baqidesk.json
