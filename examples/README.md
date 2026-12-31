@@ -21,3 +21,13 @@ baqidesk overdue
 baqidesk remind 1 Malik General Store
 baqidesk export khata-backup.csv
 ```
+
+Month-end routine:
+
+```bash
+baqidesk settings --shop "Malik General Store" --due-days 15
+baqidesk report
+baqidesk top 10
+baqidesk verify
+baqidesk backup
+```

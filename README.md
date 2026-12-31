@@ -29,6 +29,15 @@ file on your own computer, and CSV export means they are never locked in.
 - **WhatsApp-ready reminder text** — polite Roman Urdu or English, with the
   exact balance. BaqiDesk never sends messages; you read it and send it
   from your own number.
+- **Monthly report** — udhaar given vs collected, split by cash /
+  JazzCash / Easypaisa / bank, so the drawer and the wallets reconcile
+  at month end. Plus a **top debtors** list: biggest balances first.
+- **Shop settings saved in the khata** — shop name, default due days and
+  reminder language are set once, not retyped on every command. Older
+  khata files load with defaults and upgrade on the next save.
+- **Verify + backup** — an integrity check that flags hand-edited damage
+  (duplicate phones, orphan entries, negative amounts) in plain words,
+  and a timestamped backup copy that never overwrites an older backup.
 - **CSV export/import** — open your khata in Excel or hand it to an
   accountant. Import is all-or-nothing: one bad line imports nothing.
 - **Atomic local storage** — saves go through a temp file, so a power cut
@@ -66,9 +75,20 @@ baqidesk statement 1
 baqidesk overdue
 baqidesk summary
 
+# set the shop up once; reminders and due dates use it from then on
+baqidesk settings --shop "Malik General Store" --due-days 15 --lang ur
+
 # polite reminder text to paste into WhatsApp
-baqidesk remind 1 Malik General Store
-baqidesk remind 1 Malik General Store --en
+baqidesk remind 1
+baqidesk remind 1 --en
+
+# month-end: what went out, what came back, who owes the most
+baqidesk report 2026-12
+baqidesk top 10
+
+# check the file is consistent, keep a dated backup
+baqidesk verify
+baqidesk backup
 
 # your data, out whenever you want it
 baqidesk export khata.csv
@@ -134,9 +154,11 @@ dotnet build BaqiDesk.sln
 dotnet test tests/BaqiDesk.Tests
 ```
 
-24 xUnit tests cover balances, partial payments, advances, credit limits,
-FIFO aging, overdue detection, JSON round-trip and damage handling, CSV
-round-trip, and reminder text.
+56 xUnit tests cover balances, partial payments, advances, credit limits,
+FIFO aging (including exact bucket boundaries), overdue detection, shop
+settings and v1-file upgrade, monthly reports, top debtors, integrity
+audit, backup safety, JSON round-trip and damage handling, CSV
+round-trip, reminder text, and paisa/leap-year edge cases.
 
 ## License
 
