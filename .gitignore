@@ -4,3 +4,8 @@ obj/
 TestResults/
 *.baqidesk.json
 baqidesk.json
+out/
+dist/
+# Backup copies of a real khata stay out of git too
+khata-backup*.json
+*.khata.json

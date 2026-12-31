@@ -28,6 +28,14 @@ if (argsList.Count == 0 || argsList[0] is "help" or "--help" or "-h")
     return argsList.Count == 0 ? 1 : 0;
 }
 
+if (argsList[0] is "version" or "--version" or "-v")
+{
+    Console.WriteLine(json
+        ? "{\"name\":\"baqidesk\",\"version\":\"1.0.0\"}"
+        : "baqidesk 1.0.0");
+    return 0;
+}
+
 var command = argsList[0];
 var rest = argsList.Skip(1).ToList();
 var today = DateOnly.FromDateTime(DateTime.Now);
