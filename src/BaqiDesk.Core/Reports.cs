@@ -18,6 +18,15 @@ public sealed record MonthlyReport(
     public decimal NetChange => CreditGiven - Collected;
 }
 
+/// <summary>One customer whose unpaid udhaar falls due inside the coming
+/// window — the list a shopkeeper works BEFORE money goes overdue.</summary>
+public sealed record DueSoonCustomer(
+    Customer Customer,
+    decimal AmountDueInWindow,
+    decimal Balance,
+    DateOnly NextDueDate,
+    int DaysUntilDue);
+
 /// <summary>One row of the "biggest baqi" list.</summary>
 public sealed record TopDebtor(
     Customer Customer,
@@ -81,6 +90,42 @@ public static class Reports
             .OrderByDescending(d => d.Balance)
             .ThenBy(d => d.OldestDueDate ?? DateOnly.MaxValue)
             .Take(count)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Unpaid udhaar falling due in the next <paramref name="days"/> days
+    /// (today included, already-overdue excluded — that is the overdue
+    /// list's job). FIFO allocation decides what is still unpaid, so a
+    /// partly-paid sale only shows its remaining amount. Soonest first.
+    /// </summary>
+    public static IReadOnlyList<DueSoonCustomer> DueSoon(
+        Ledger ledger, DateOnly asOf, int days)
+    {
+        if (days < 0)
+            throw new ArgumentOutOfRangeException(nameof(days), "Days cannot be negative.");
+        var until = asOf.AddDays(days);
+        var result = new List<DueSoonCustomer>();
+        foreach (var customer in ledger.Customers)
+        {
+            var inWindow = ledger.UnpaidCredit(customer.Id)
+                .Select(u => (u.Credit, u.Unpaid,
+                    Due: u.Credit.DueDate ?? u.Credit.Date))
+                .Where(u => u.Due >= asOf && u.Due <= until)
+                .ToList();
+            if (inWindow.Count == 0)
+                continue;
+            var nextDue = inWindow.Min(u => u.Due);
+            result.Add(new DueSoonCustomer(
+                customer,
+                inWindow.Sum(u => u.Unpaid),
+                ledger.Balance(customer.Id),
+                nextDue,
+                nextDue.DayNumber - asOf.DayNumber));
+        }
+        return result
+            .OrderBy(d => d.NextDueDate)
+            .ThenByDescending(d => d.AmountDueInWindow)
             .ToList();
     }
 }

@@ -155,6 +155,31 @@ try
             Print(json, overdue, text);
             return 0;
         }
+        case "due-soon":
+        {
+            // due-soon [days]   unpaid udhaar due in the next N days (default 7)
+            var ledger = JsonStore.Load(dbPath);
+            var days = 7;
+            if (rest.Count > 0 && (!int.TryParse(rest[0], out days) || days < 0))
+                throw new ArgumentException("Usage: baqidesk due-soon [days]");
+            var dueSoon = Reports.DueSoon(ledger, today, days);
+            var text = dueSoon.Count == 0
+                ? $"Nothing falls due in the next {days} day(s)."
+                : $"Due in the next {days} day(s): " +
+                  $"{Reminders.Money(dueSoon.Sum(d => d.AmountDueInWindow))} " +
+                  $"from {dueSoon.Count} customer(s)\n" +
+                  string.Join("\n", dueSoon.Select(d =>
+                      $"#{d.Customer.Id,-4} {d.Customer.Name,-24} " +
+                      $"due {Reminders.Money(d.AmountDueInWindow),12} on " +
+                      $"{d.NextDueDate:dd MMM yyyy}" +
+                      (d.DaysUntilDue == 0 ? " (today)"
+                       : d.DaysUntilDue == 1 ? " (tomorrow)"
+                       : $" (in {d.DaysUntilDue} days)") +
+                      (d.Balance > d.AmountDueInWindow
+                          ? $"  total baqi {Reminders.Money(d.Balance)}" : "")));
+            Print(json, dueSoon, text);
+            return 0;
+        }
         case "summary":
         {
             var ledger = JsonStore.Load(dbPath);
@@ -377,6 +402,7 @@ static void PrintHelp()
           list [search]                              customers and balances
           statement <id>                             full khata with running balance
           overdue                                    who is past their due date
+          due-soon [days]                            udhaar falling due soon (default 7 days)
           summary                                    totals + aging buckets
           report [yyyy-mm]                           monthly udhaar vs collected, by method
           top [count]                                biggest balances first
