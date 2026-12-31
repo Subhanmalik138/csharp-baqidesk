@@ -69,4 +69,27 @@ public static class JsonStore
         File.WriteAllText(temp, json);
         File.Move(temp, path, overwrite: true);
     }
+
+    /// <summary>Copies the khata file to a timestamped backup beside it
+    /// (or to <paramref name="destination"/> when given). Never overwrites
+    /// an existing backup — a backup you silently replaced is not a backup.
+    /// Returns the backup path.</summary>
+    public static string Backup(string path, string? destination = null)
+    {
+        if (!File.Exists(path))
+            throw new FileNotFoundException(
+                $"No khata file at '{path}' yet — nothing to back up.", path);
+
+        var target = destination ?? Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(path))!,
+            $"{Path.GetFileNameWithoutExtension(path)}-" +
+            $"{DateTime.Now:yyyyMMdd-HHmmss}{Path.GetExtension(path)}");
+        if (File.Exists(target))
+            throw new IOException($"Backup '{target}' already exists; not overwriting it.");
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(target))!;
+        Directory.CreateDirectory(directory);
+        File.Copy(path, target);
+        return target;
+    }
 }

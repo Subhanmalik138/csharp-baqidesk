@@ -282,6 +282,24 @@ try
                 $"reminders in {(saved.ReminderLanguage == "en" ? "English" : "Roman Urdu")}.");
             return 0;
         }
+        case "verify":
+        {
+            var ledger = JsonStore.Load(dbPath);
+            var issues = Audit.Check(ledger);
+            var text = issues.Count == 0
+                ? $"Khata OK: {ledger.Customers.Count} customers, {ledger.Entries.Count} entries, no problems found."
+                : $"{issues.Count} problem(s) found:\n" +
+                  string.Join("\n", issues.Select(i => $"  - {i}"));
+            Print(json, new { ok = issues.Count == 0, issues }, text);
+            return issues.Count == 0 ? 0 : 2;
+        }
+        case "backup":
+        {
+            // backup [destination.json]   (default: timestamped copy beside the khata)
+            var target = JsonStore.Backup(dbPath, rest.Count > 0 ? rest[0] : null);
+            Print(json, new { backup = target }, $"Backup saved: {target}");
+            return 0;
+        }
         case "export":
         {
             var ledger = JsonStore.Load(dbPath);
@@ -364,6 +382,8 @@ static void PrintHelp()
           top [count]                                biggest balances first
           remind <id> [shop name] [--en|--ur]        WhatsApp-ready reminder text
           settings [--shop "Name"] [--due-days 15] [--lang ur|en]
+          verify                                     integrity check over the khata file
+          backup [file.json]                         timestamped copy, never overwrites
           export [file.csv]                          CSV export (stdout if no file)
           import <file.csv>                          import into an empty khata
           demo                                       sample shop report, nothing saved
