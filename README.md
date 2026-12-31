@@ -26,6 +26,11 @@ file on your own computer, and CSV export means they are never locked in.
 - **Aging report (FIFO)** — payments clear the oldest credit first, so
   "31–60 days overdue" means the money really is that old.
 - **Overdue list** — who is past their due date, oldest first.
+- **Due-soon list** — unpaid udhaar falling due in the next N days
+  (default 7), so collection starts before money goes overdue.
+- **Shareable statement** — a customer's full khata as plain text
+  (`statement <id> file.txt`) to print or paste into WhatsApp when
+  they ask "mera hisaab dikhao".
 - **WhatsApp-ready reminder text** — polite Roman Urdu or English, with the
   exact balance. BaqiDesk never sends messages; you read it and send it
   from your own number.
@@ -72,7 +77,9 @@ baqidesk pay 1 3000 jazzcash
 # who owes what, full statement, who is overdue
 baqidesk list
 baqidesk statement 1
+baqidesk statement 1 ahmed-statement.txt
 baqidesk overdue
+baqidesk due-soon 7
 baqidesk summary
 
 # set the shop up once; reminders and due dates use it from then on
@@ -131,6 +138,10 @@ rejected, so one person cannot quietly end up with two khatas.
 Yes. `export` gives you every entry as CSV; `import` reads it back into an
 empty khata.
 
+**Can I see what falls due this week, before it is late?**
+Yes — `due-soon` (default 7 days) lists unpaid udhaar by due date,
+soonest first, with only the unpaid part of partly-paid sales.
+
 **Is this accounting software?**
 No. It tracks customer credit only — no stock, no billing, no tax. If you
 need a full POS, use one; BaqiDesk is for shops whose only broken record
@@ -154,11 +165,15 @@ dotnet build BaqiDesk.sln
 dotnet test tests/BaqiDesk.Tests
 ```
 
-56 xUnit tests cover balances, partial payments, advances, credit limits,
-FIFO aging (including exact bucket boundaries), overdue detection, shop
+62 xUnit tests cover balances, partial payments, advances, credit limits,
+FIFO aging (including exact bucket boundaries), overdue and due-soon
+detection, shareable statement text, shop
 settings and v1-file upgrade, monthly reports, top debtors, integrity
 audit, backup safety, JSON round-trip and damage handling, CSV
 round-trip, reminder text, and paisa/leap-year edge cases.
+
+Release notes: see [CHANGELOG.md](CHANGELOG.md). Current version:
+`baqidesk version` → 1.0.0.
 
 ## License
 

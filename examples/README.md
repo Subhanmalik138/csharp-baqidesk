@@ -17,7 +17,9 @@ baqidesk credit 2 6700 30 school uniform
 baqidesk pay 1 3000 cash
 baqidesk pay 2 2000 jazzcash
 baqidesk list
+baqidesk statement 1 ahmed-statement.txt
 baqidesk overdue
+baqidesk due-soon 7
 baqidesk remind 1 Malik General Store
 baqidesk export khata-backup.csv
 ```
