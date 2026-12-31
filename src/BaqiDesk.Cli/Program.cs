@@ -128,18 +128,20 @@ try
         }
         case "statement":
         {
-            Need(rest, 1, "statement <customer-id>");
+            // statement <customer-id> [file.txt]  — with a file, saves a
+            // shareable/printable copy the customer can be shown.
+            Need(rest, 1, "statement <customer-id> [file.txt]");
             var ledger = JsonStore.Load(dbPath);
             var id = ParseId(rest[0]);
-            var customer = ledger.GetCustomer(id);
             var lines = ledger.Statement(id);
-            var text = $"Khata: {customer.Name} ({customer.Phone})\n" + string.Join("\n",
-                lines.Select(l =>
-                    $"{l.Entry.Date:yyyy-MM-dd}  " +
-                    (l.Entry.Kind == EntryKind.CreditSale ? "udhaar " : "payment") +
-                    $" {Reminders.Money(l.Entry.Amount),12}  balance {Reminders.Money(l.RunningBalance),12}" +
-                    (l.Entry.Note.Length > 0 ? $"  {l.Entry.Note}" : "")));
-            if (lines.Count == 0) text += "\n(no entries yet)";
+            var text = Statements.RenderText(ledger, id, ledger.Settings.ShopName, today);
+            if (rest.Count > 1)
+            {
+                File.WriteAllText(rest[1], text + "\n");
+                Print(json, new { file = rest[1], balance = ledger.Balance(id) },
+                    $"Statement saved: {rest[1]}");
+                return 0;
+            }
             Print(json, lines, text);
             return 0;
         }
@@ -400,7 +402,7 @@ static void PrintHelp()
           credit <id> <amount> [due-in-days] [note]  record udhaar (default due: 30 days)
           pay <id> <amount> [cash|jazzcash|easypaisa|bank] [note]
           list [search]                              customers and balances
-          statement <id>                             full khata with running balance
+          statement <id> [file.txt]                  full khata; with a file, saves a shareable copy
           overdue                                    who is past their due date
           due-soon [days]                            udhaar falling due soon (default 7 days)
           summary                                    totals + aging buckets
