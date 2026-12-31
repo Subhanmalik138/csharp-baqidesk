@@ -15,6 +15,16 @@ public sealed class Ledger
     public IReadOnlyList<Customer> Customers => _customers;
     public IReadOnlyList<Entry> Entries => _entries;
 
+    /// <summary>Shop preferences (name, default due days, reminder
+    /// language). Saved with the khata; defaults apply until set.</summary>
+    public ShopSettings Settings { get; private set; } = ShopSettings.Default;
+
+    public ShopSettings UpdateSettings(ShopSettings settings)
+    {
+        Settings = settings.Validated();
+        return Settings;
+    }
+
     // ---- customers -------------------------------------------------------
 
     public Customer AddCustomer(string name, string phone, decimal creditLimit, DateOnly openedOn)
@@ -207,8 +217,10 @@ public sealed class Ledger
 
     // ---- restore (used by JsonStore) --------------------------------------
 
-    internal void Restore(IEnumerable<Customer> customers, IEnumerable<Entry> entries)
+    internal void Restore(IEnumerable<Customer> customers, IEnumerable<Entry> entries,
+        ShopSettings? settings = null)
     {
+        Settings = (settings ?? ShopSettings.Default).Validated();
         _customers.Clear();
         _entries.Clear();
         _customers.AddRange(customers);

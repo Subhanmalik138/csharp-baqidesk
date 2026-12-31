@@ -57,7 +57,7 @@ try
             var ledger = JsonStore.Load(dbPath);
             var id = ParseId(rest[0]);
             var amount = ParseMoney(rest[1]);
-            var dueDays = 30;
+            var dueDays = ledger.Settings.DefaultDueDays;
             var noteStart = 2;
             if (rest.Count > 2 && int.TryParse(rest[2], out var parsed))
             {
@@ -175,17 +175,62 @@ try
         }
         case "remind":
         {
-            // remind <customer-id> [shop name...] [--en]
-            Need(rest, 1, "remind <customer-id> [shop name...]");
+            // remind <customer-id> [shop name...] [--en|--ur]
+            // Shop name and language fall back to saved settings.
+            Need(rest, 1, "remind <customer-id> [shop name...] [--en|--ur]");
             var ledger = JsonStore.Load(dbPath);
             var id = ParseId(rest[0]);
-            var english = rest.Contains("--en");
-            var shop = string.Join(" ", rest.Skip(1).Where(a => a != "--en"));
+            var english = rest.Contains("--en") ||
+                          (!rest.Contains("--ur") && ledger.Settings.ReminderLanguage == "en");
+            var shop = string.Join(" ", rest.Skip(1).Where(a => a is not ("--en" or "--ur")));
+            if (shop.Length == 0) shop = ledger.Settings.ShopName;
             if (shop.Length == 0) shop = "hamari dukaan";
             var message = english
                 ? Reminders.English(ledger, id, shop, today)
                 : Reminders.RomanUrdu(ledger, id, shop, today);
             Print(json, new { customerId = id, message }, message);
+            return 0;
+        }
+        case "settings":
+        {
+            // settings                      show current settings
+            // settings --shop "Name" --due-days 15 --lang en
+            var ledger = JsonStore.Load(dbPath);
+            if (rest.Count == 0)
+            {
+                var s = ledger.Settings;
+                Print(json, s,
+                    $"Shop name: {(s.ShopName.Length > 0 ? s.ShopName : "(not set)")}\n" +
+                    $"Default due days: {s.DefaultDueDays}\n" +
+                    $"Reminder language: {(s.ReminderLanguage == "en" ? "English" : "Roman Urdu")}");
+                return 0;
+            }
+            var updated = ledger.Settings;
+            for (var i = 0; i < rest.Count; i++)
+            {
+                switch (rest[i])
+                {
+                    case "--shop" when i + 1 < rest.Count:
+                        updated = updated with { ShopName = rest[++i] };
+                        break;
+                    case "--due-days" when i + 1 < rest.Count &&
+                                           int.TryParse(rest[i + 1], out var days):
+                        updated = updated with { DefaultDueDays = days };
+                        i++;
+                        break;
+                    case "--lang" when i + 1 < rest.Count:
+                        updated = updated with { ReminderLanguage = rest[++i] };
+                        break;
+                    default:
+                        throw new ArgumentException(
+                            "Usage: baqidesk settings [--shop \"Name\"] [--due-days 15] [--lang ur|en]");
+                }
+            }
+            var saved = ledger.UpdateSettings(updated);
+            JsonStore.Save(ledger, dbPath);
+            Print(json, saved,
+                $"Settings saved: shop '{saved.ShopName}', due in {saved.DefaultDueDays} days, " +
+                $"reminders in {(saved.ReminderLanguage == "en" ? "English" : "Roman Urdu")}.");
             return 0;
         }
         case "export":
@@ -266,7 +311,8 @@ static void PrintHelp()
           statement <id>                             full khata with running balance
           overdue                                    who is past their due date
           summary                                    totals + aging buckets
-          remind <id> [shop name] [--en]             WhatsApp-ready reminder text
+          remind <id> [shop name] [--en|--ur]        WhatsApp-ready reminder text
+          settings [--shop "Name"] [--due-days 15] [--lang ur|en]
           export [file.csv]                          CSV export (stdout if no file)
           import <file.csv>                          import into an empty khata
           demo                                       sample shop report, nothing saved

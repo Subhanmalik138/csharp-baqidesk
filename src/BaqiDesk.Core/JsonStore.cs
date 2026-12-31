@@ -11,10 +11,14 @@ namespace BaqiDesk.Core;
 /// </summary>
 public static class JsonStore
 {
+    // Version 1: customers + entries. Version 2 adds shop settings.
+    // Version 1 files still load (settings default) and are upgraded
+    // to version 2 on the next save — no khata is ever stranded.
     private sealed record Snapshot(
         int Version,
         List<Customer> Customers,
-        List<Entry> Entries);
+        List<Entry> Entries,
+        ShopSettings? Settings = null);
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -45,17 +49,18 @@ public static class JsonStore
         }
         if (snapshot is null)
             return ledger;
-        if (snapshot.Version != 1)
+        if (snapshot.Version is not (1 or 2))
             throw new InvalidDataException(
                 $"Khata file '{path}' has unsupported version {snapshot.Version}.");
 
-        ledger.Restore(snapshot.Customers, snapshot.Entries);
+        ledger.Restore(snapshot.Customers, snapshot.Entries, snapshot.Settings);
         return ledger;
     }
 
     public static void Save(Ledger ledger, string path)
     {
-        var snapshot = new Snapshot(1, ledger.Customers.ToList(), ledger.Entries.ToList());
+        var snapshot = new Snapshot(2, ledger.Customers.ToList(), ledger.Entries.ToList(),
+            ledger.Settings);
         var json = JsonSerializer.Serialize(snapshot, Options);
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
